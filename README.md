@@ -950,6 +950,8 @@ own tasks. They are available as `baseTasks` in every task's scope:
   using `shfmt` and `shellcheck`.
 * `lint_nix` - Lints Nix files with `statix` and `deadnix`.
 * `lint_nix-bash` - Lints just the bash fragments embedded in Nix files.
+* `lint_yaml` - Lints YAML files with
+  [yamllint](https://yamllint.readthedocs.io).
 * `lint_commits` - Lints commit messages with
   [convco](https://convco.github.io), from the latest `v*` tag to `HEAD` by
   default. Rejects `fixup!`, `squash!` and `amend!` commits unless you pass
