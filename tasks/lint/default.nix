@@ -1,14 +1,11 @@
-scope@{
-  lib,
+{
+  loadDir,
   mkTask,
   tasks,
   ...
 }:
-let
-  isTask = name: type: type == "regular" && name != "default.nix" && lib.hasSuffix ".nix" name;
-  files = lib.attrNames (lib.filterAttrs isTask (builtins.readDir ./.));
-in
-builtins.foldl' (acc: name: acc // import (./. + "/${name}") scope) {
+loadDir ./.
+// {
   lint = mkTask {
     description = "Run all lint tasks";
     keepGoing = true;
@@ -25,4 +22,4 @@ builtins.foldl' (acc: name: acc // import (./. + "/${name}") scope) {
       lint_yaml
     '';
   };
-} files
+}

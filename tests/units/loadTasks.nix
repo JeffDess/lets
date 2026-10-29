@@ -481,6 +481,40 @@ in
     expected = true;
   };
 
+  ### loadDir in scope ###
+
+  testLoadDirDiscoversSiblingsOfDefaultNix = {
+    expr = load ../fixtures/load-dir;
+    expected = [
+      "all"
+      "one"
+      "two"
+    ];
+  };
+
+  testLoadDirTasksComposeThroughTasks = {
+    expr =
+      let
+        ts = loadTasks {
+          inherit pkgs;
+          src = ../fixtures/load-dir;
+        };
+      in
+      lib.hasInfix "-one/bin" ts.all.app.text;
+    expected = true;
+  };
+
+  testLoadDirRejectsDuplicates = {
+    expr = load (
+      { loadDir, ... }:
+      loadDir ../fixtures/dup-tasks
+    );
+    expectedError = {
+      type = "ThrownError";
+      msg = "defined in more than one file: dup";
+    };
+  };
+
   ### Single file ###
 
   testSingleFileLoadsItsTasks = {

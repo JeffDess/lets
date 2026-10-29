@@ -31,21 +31,22 @@ let
         mkTask
         tasks
         ;
+      loadDir = dir: loadDir dir tasks;
     }
     // specialArgs;
 
   apply = tasks: x: if builtins.isFunction x then x (scope tasks) else x;
 
   loadDir =
-    tasks:
+    dir: tasks:
     let
-      entries = builtins.readDir src;
+      entries = builtins.readDir dir;
       isTask =
         name: type:
         (type == "regular" && name != "default.nix" && lib.hasSuffix ".nix" name)
-        || (type == "directory" && builtins.pathExists (src + "/${name}/default.nix"));
+        || (type == "directory" && builtins.pathExists (dir + "/${name}/default.nix"));
       taskFiles = lib.filter (name: isTask name entries.${name}) (builtins.attrNames entries);
-      perFile = map (name: apply tasks (import (src + "/${name}"))) taskFiles;
+      perFile = map (name: apply tasks (import (dir + "/${name}"))) taskFiles;
       allKeys = lib.concatMap builtins.attrNames perFile;
       dupKeys = lib.unique (lib.filter (k: builtins.length (lib.filter (n: n == k) allKeys) > 1) allKeys);
     in
@@ -54,7 +55,8 @@ let
       (lib.foldl' (acc: s: acc // s) { } perFile);
 
   loadPath =
-    tasks: if builtins.readFileType src == "directory" then loadDir tasks else apply tasks (import src);
+    tasks:
+    if builtins.readFileType src == "directory" then loadDir src tasks else apply tasks (import src);
 
   result = mkTasks (
     tasks: extraTasks // (if builtins.isPath src then loadPath tasks else apply tasks src)
