@@ -157,8 +157,9 @@ The quickstart passed tasks inline. The `tasks` argument accepts four shapes,
 so you can pick whatever fits your preferences.
 
 Every shape receives the same scope: `pkgs`, `lib`, `system`, `mkTask`, `tasks`
-(for [composition](#task-composition)), [`baseTasks`](#base-tasks) and anything
-you add via [`specialArgs`](#extra-inputs).
+(for [composition](#task-composition)), [`baseTasks`](#base-tasks),
+[`loadDir`](#a-directory-auto-discovery) and anything you add via
+[`specialArgs`](#extra-inputs).
 
 ### A function (inline)
 
@@ -220,6 +221,25 @@ So here `lets test` and `lets release` are wired automatically. Directories
 without a `default.nix` (e.g. a shared `tasks/lib/`) are ignored, so you can
 keep helper scripts next to your tasks. A single file may declare more than one
 task.
+
+Discovery stops at a task directory's `default.nix`. To group related tasks in
+one directory, give each its own file and let `default.nix` discover them with
+`loadDir`, which applies the same rules:
+
+```nix
+# tasks/lint/default.nix
+{ loadDir, mkTask, tasks, ... }:
+loadDir ./. // {
+  lint = mkTask {
+    description = "Run all lint tasks";
+    runtimeInputs = with tasks; [ lint_nix.app lint_yaml.app ];
+    run = ''
+      lint_nix
+      lint_yaml
+    '';
+  };
+}
+```
 
 ## Defining tasks
 
