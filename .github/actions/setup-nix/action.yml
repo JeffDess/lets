@@ -1,3 +1,4 @@
+---
 name: Setup Nix
 description: Install Nix and configure cache
 runs:

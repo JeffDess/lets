@@ -58,6 +58,25 @@
     '';
   };
 
+  lint_yaml = mkTask {
+    description = "Lint YAML files with yamllint";
+    runtimeInputs = with pkgs; [ yamllint ];
+    args = {
+      directory = {
+        short = "d";
+        default = ".";
+      };
+    };
+    run = ''
+      info "Running yamllint on:"
+      # shellcheck disable=SC2154
+      yamllint --list-files "$directory" | sort | xargs -I {} echo "  {}"
+      echo
+      yamllint "$directory"
+      echo "✅ YAML linter passed"
+    '';
+  };
+
   lint_commits = mkTask {
     description = "Lint commit messages with convco";
     runtimeInputs = with pkgs; [
@@ -103,11 +122,13 @@
       lint_nix.app
       lint_bash.app
       lint_editor.app
+      lint_yaml.app
     ];
     run = ''
       lint_nix
       lint_bash
       lint_editor
+      lint_yaml
     '';
   };
 }
