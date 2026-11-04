@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.4.0] - 2026-11-04
+
+### Features
+
+- Add task aliases
+- Run tasks added since the shell started
+- Add lint_yaml base task
+- Add loadDir to the task scope
+
+### Documentation
+
+- Document task aliases
+- Document the lint_yaml base task
+- Document loadDir
+
 ## [0.3.0] - 2026-10-22
 
 ### Features

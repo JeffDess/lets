@@ -9,7 +9,7 @@
   outputs =
     inputs@{ nixpkgs, flake-parts, ... }:
     let
-      version = "0.3.0";
+      version = "0.4.0";
       letsLib = import ./lib;
       systems = [
         "x86_64-linux"
