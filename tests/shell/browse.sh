@@ -24,8 +24,8 @@ check() (
     printf 'xdg-open:%s:%s\n' "$#" "$1"
     return "$opener_status"
   }
-  wslview() {
-    printf 'wslview:%s:%s\n' "$#" "$1"
+  powershell.exe() {
+    printf 'powershell.exe:%s:%s\n' "$#" "${!#}"
     return "$opener_status"
   }
   command() { [[ $available == true ]]; }
@@ -66,7 +66,8 @@ check() (
 
 url='https://example.com/a path?q=one&other=two'
 opened="INFO: Opening $url in your browser"$'\n'
-install='INFO: Please install wslview: https://wslutiliti.es/wslu/install.html'
+interop='INFO: powershell.exe not found in PATH: check the WSL interop settings'
+quoted="https://example.com/it's"
 check macOS Darwin false true 0 "$url" 0 "${opened}open:1:$url" ''
 check Linux Linux false true 0 "$url" 0 "${opened}xdg-open:1:$url" ''
 check 'macOS opener failure' Darwin false true 7 "$url" 7 \
@@ -75,11 +76,15 @@ check 'Linux opener failure' Linux false true 7 "$url" 7 \
   "${opened}xdg-open:1:$url" ''
 
 if [[ -r /proc/version ]]; then
-  check WSL Linux true true 0 "$url" 0 "${opened}wslview:1:$url" ''
+  check WSL Linux true true 0 "$url" 0 \
+    "${opened}powershell.exe:4:Start-Process '$url'" ''
+  check 'WSL quote escaping' Linux true true 0 "$quoted" 0 \
+    "INFO: Opening $quoted in your browser
+powershell.exe:4:Start-Process 'https://example.com/it''s'" ''
   check 'WSL opener failure' Linux true true 7 "$url" 7 \
-    "${opened}wslview:1:$url" ''
-  check 'missing wslview' Linux true false 0 "$url" 1 \
-    "${opened}${install}" "ERROR: Unable to open: $url"
+    "${opened}powershell.exe:4:Start-Process '$url'" ''
+  check 'missing powershell.exe' Linux true false 0 "$url" 1 \
+    "${opened}${interop}" "ERROR: Unable to open: $url"
 else
   printf '  ⏭️ WSL checks (skipped: require /proc/version)\n'
 fi

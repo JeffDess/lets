@@ -990,8 +990,7 @@ own tasks. They are available as `baseTasks` in every task's scope:
 * `update_flake` - Runs `nix flake update`, and also on `dev/` when it holds a
   `flake.nix` (e.g. a flake-parts dev partition).
 * `browse <url>` - Opens a URL in your default browser on Linux, macOS,
-  or WSL. WSL requires [wslview](https://wslutiliti.es/wslu/install.html)
-  installed on the host.
+  or WSL. WSL uses `powershell.exe`, which requires Windows interop enabled.
 
 Those tasks are completely optional. Just cherry-pick the presets you need in
 `baseTasks` alongside your own:

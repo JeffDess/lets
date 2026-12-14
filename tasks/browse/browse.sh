@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2154
 
-WSLU_URL=https://wslutiliti.es/wslu/install.html
-
 open_url() {
   if [[ $(uname -s) == Darwin ]]; then
     open "$1"
   elif [[ -r /proc/version ]] && grep -qi microsoft /proc/version; then
-    if command -v wslview &>/dev/null; then
-      wslview "$1"
+    if command -v powershell.exe &>/dev/null; then
+      powershell.exe -NoProfile -NonInteractive -Command \
+        "Start-Process '${1//\'/\'\'}'"
     else
-      info "Please install wslview: $WSLU_URL"
+      info "powershell.exe not found in PATH: check the WSL interop settings"
       error "Unable to open: $1"
       return 1
     fi
