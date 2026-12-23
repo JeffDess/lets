@@ -6,6 +6,7 @@ rec {
   isOption = arg: typeOf arg == "option";
   isFlag = arg: typeOf arg == "flag";
   isPositional = arg: typeOf arg == "positional";
+  isRepeatable = arg: arg.repeatable or false;
 
   longOf = name: "--" + builtins.replaceStrings [ "_" ] [ "-" ] name;
 
@@ -21,6 +22,11 @@ rec {
       lib.unique ((if choices == null then [ ] else choices) ++ aliases);
 
   aliasHelp = arg: lib.mapAttrsToList (name: value: "${name} -> ${value}") (arg.aliases or { });
+
+  reqColOf =
+    arg:
+    lib.optionalString (arg.required or false) "  (required)"
+    + lib.optionalString (isRepeatable arg) "  (repeatable)";
 
   split = args: {
     optNames = builtins.filter (n: isOption args.${n}) (builtins.attrNames args);

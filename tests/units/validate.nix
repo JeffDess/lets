@@ -59,6 +59,39 @@ in
     expected = [ ];
   };
 
+  ### Repeatable ###
+
+  testRepeatableValid = {
+    expr = errs { name.repeatable = true; };
+    expected = [ ];
+  };
+
+  testRejectRepeatableOnFlag = {
+    expr = errs {
+      verbose = {
+        type = "flag";
+        repeatable = true;
+      };
+    };
+    expected = [ "repeatable must be a boolean, on options only: verbose" ];
+  };
+
+  testRejectRepeatableOnPositional = {
+    expr = errs {
+      url = {
+        type = "positional";
+        index = 1;
+        repeatable = true;
+      };
+    };
+    expected = [ "repeatable must be a boolean, on options only: url" ];
+  };
+
+  testRejectRepeatableNonBool = {
+    expr = errs { name.repeatable = "yes"; };
+    expected = [ "repeatable must be a boolean, on options only: name" ];
+  };
+
   ### Accepts valid shapes ###
 
   testValidEmpty = {

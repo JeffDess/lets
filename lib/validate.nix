@@ -58,6 +58,14 @@ let
     && lib.any (k: k == "" || (isPositional f && lib.hasPrefix "-" k)) (builtins.attrNames a)
   ) argNames;
 
+  badRepeatable = builtins.filter (
+    n:
+    let
+      f = normArgs.${n};
+    in
+    f ? repeatable && (!builtins.isBool f.repeatable || (f.repeatable && !args.isOption f))
+  ) argNames;
+
   # Positional-specific validation.
   posDefs = builtins.filter (n: isPositional normArgs.${n}) argNames;
   posMissingIndex = builtins.filter (n: !(normArgs.${n} ? index)) posDefs;
@@ -76,6 +84,9 @@ lib.optional (badAliases != [ ])
 ++
   lib.optional (badAliasNames != [ ])
     "alias names must be non-empty and, on positionals, not start with '-': ${lib.concatStringsSep ", " badAliasNames}"
+++ lib.optional (
+  badRepeatable != [ ]
+) "repeatable must be a boolean, on options only: ${lib.concatStringsSep ", " badRepeatable}"
 ++ lib.optional (
   listDupNames != [ ]
 ) "duplicate argument name(s): ${lib.concatStringsSep ", " listDupNames}"

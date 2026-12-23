@@ -1,7 +1,13 @@
 { lib }:
 let
   args = import ./args.nix { inherit lib; };
-  inherit (args) isFlag isPositional longOf;
+  inherit (args)
+    isFlag
+    isPositional
+    isRepeatable
+    longOf
+    reqColOf
+    ;
 
   esc = lib.escapeShellArg; # Single-quote escaping, for whole bash tokens.
 
@@ -54,17 +60,29 @@ let
     in
     if isFlag f || defaults == [ ] then "" else "  (default: ${lib.last defaults})";
 
+  hasRepeatableDefault = f: isRepeatable f && f ? default;
+
   initLines = lib.concatMap (
     n:
     let
       f = normArgs.${n};
       value = if isFlag f then lib.boolToString (f.default or false) else valueExpr f;
     in
-    [
+    lib.optional (hasRepeatableDefault f) "_lets_default_${n}=${value}"
+    ++ [
       "# shellcheck disable=SC2034"
-      "${n}=${value}"
+      "${n}=${if isRepeatable f then "()" else value}"
     ]
   ) argNames;
+
+  repeatableDefaults = lib.concatMap (n: [
+    "if [ \"\${#${n}[@]}\" -eq 0 ] && [ -n \"$_lets_default_${n}\" ]; then"
+    "  # shellcheck disable=SC2034"
+    "  ${n}=(\"$_lets_default_${n}\")"
+    "fi"
+  ]) (builtins.filter (n: hasRepeatableDefault normArgs.${n}) argNames);
+
+  assign = n: value: if isRepeatable normArgs.${n} then "${n}+=(${value})" else "${n}=${value}";
 
   posPlaceholders = lib.concatStrings (
     map (n: if (normArgs.${n}.required or false) then " <${n}>" else " [${n}]") posNames
@@ -87,16 +105,14 @@ let
       f = normArgs.${n};
       shortCol = if f ? short then "-${f.short}, " else "    ";
       valCol = if isFlag f then "" else " <value>";
-      reqCol = if (f.required or false) then "  (required)" else "";
-      line = "  ${shortCol}${longOf n}${valCol}   ${f.description or ""}${defDisplay f}${reqCol}";
+      line = "  ${shortCol}${longOf n}${valCol}   ${f.description or ""}${defDisplay f}${reqColOf f}";
     in
     helpLine line ++ aliasLines f;
   usagePosLine =
     n:
     let
       f = normArgs.${n};
-      reqCol = if (f.required or false) then "  (required)" else "";
-      line = "      <${n}>   ${f.description or ""}${defDisplay f}${reqCol}";
+      line = "      <${n}>   ${f.description or ""}${defDisplay f}${reqColOf f}";
     in
     helpLine line ++ aliasLines f;
   usageLines = [
@@ -140,12 +156,12 @@ let
     value = n: [
       "    if [ \"$#\" -lt 2 ]; then error \"$1 requires a value\"; exit 1; fi"
       "    # shellcheck disable=SC2034"
-      "    ${n}=\"$2\""
+      "    ${assign n "\"$2\""}"
       "    shift 2"
     ];
     inline = n: [
       "    # shellcheck disable=SC2034"
-      "    ${n}=\"\${1#*=}\""
+      "    ${assign n "\"\${1#*=}\""}"
       "    shift"
     ];
   };
@@ -219,25 +235,39 @@ let
     n:
     let
       f = normArgs.${n};
+      label = if isPositional f then "<${n}>" else longOf n;
+      check = value: "if [ -z \"${value}\" ]; then error \"${label} is required\"; exit 1; fi";
     in
-    lib.optional ((f.required or false) && !isFlag f)
-      "if [ -z \"\${${n}-}\" ]; then error \"${
-        if isPositional f then "<${n}>" else longOf n
-      } is required\"; exit 1; fi"
+    lib.optionals ((f.required or false) && !isFlag f) (
+      if isRepeatable f then
+        [
+          "for _lets_value in \"\${${n}[@]:-}\"; do"
+          "  ${check "$_lets_value"}"
+          "done"
+        ]
+      else
+        [ (check "\${${n}-}") ]
+    )
   ) argNames;
 
   aliasBindings = lib.concatMap (
     n:
     let
       aliases = normArgs.${n}.aliases or { };
+      repeatable = isRepeatable normArgs.${n};
+      target = if repeatable then "${n}[_lets_i]" else n;
+      resolve = [
+        "# shellcheck disable=SC2016"
+        "case \"\${${target}}\" in"
+      ]
+      ++ lib.mapAttrsToList (alias: value: "  ${esc alias}) ${target}=${esc value} ;;") aliases
+      ++ [ "esac" ];
     in
     lib.optionals (aliases != { }) (
-      [
-        "# shellcheck disable=SC2016"
-        "case \"\${${n}}\" in"
-      ]
-      ++ lib.mapAttrsToList (alias: value: "  ${esc alias}) ${n}=${esc value} ;;") aliases
-      ++ [ "esac" ]
+      if repeatable then
+        [ "for _lets_i in \"\${!${n}[@]}\"; do" ] ++ map (l: "  " + l) resolve ++ [ "done" ]
+      else
+        resolve
     )
   ) argNames;
 in
@@ -277,6 +307,7 @@ in
     ]
     ++ lib.optional (posNames != [ ]) ""
     ++ positionalBindings
+    ++ repeatableDefaults
     ++ aliasBindings
     ++ requiredChecks
   );
