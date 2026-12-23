@@ -6,6 +6,7 @@ let
     isFlag
     isPositional
     longOf
+    reqColOf
     split
     ;
   esc = lib.escapeShellArg;
@@ -22,8 +23,6 @@ let
         );
       in
       if defaults == [ ] then "" else "  (default: ${lib.last defaults})";
-
-  reqColOf = f: if (f.required or false) then "  (required)" else "";
 
   quoted =
     texts: cmd:

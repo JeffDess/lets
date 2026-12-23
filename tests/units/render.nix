@@ -38,6 +38,12 @@ let
       ];
     };
   };
+  repeatableRender = render {
+    tasks.greet = {
+      description = "Greet";
+      args.name.repeatable = true;
+    };
+  };
   tricky = ''Deploy to "prod" with $HOME and $(whoami)'';
 in
 {
@@ -55,6 +61,18 @@ in
 
   testAliasesInShow = {
     expr = lib.hasInfix "docs -> https://example.com/docs" aliasRender.showDispatch;
+    expected = true;
+  };
+
+  ### Repeatable ###
+
+  testRepeatableInHelp = {
+    expr = lib.hasInfix "(repeatable)" repeatableRender.helpLines;
+    expected = true;
+  };
+
+  testRepeatableInShow = {
+    expr = lib.hasInfix "(repeatable)" repeatableRender.showDispatch;
     expected = true;
   };
 

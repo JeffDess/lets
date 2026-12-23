@@ -817,6 +817,44 @@ and `lets browse https://other.example.com` opens the supplied URL.
 Alias names join any explicit `choices` as completion suggestions, and those
 overrides are reflected in `--help` and `--show` commands.
 
+#### Repeatable options
+
+When an option is passed more than once, the last value wins. Set
+`repeatable = true` to keep them all: the variable becomes a bash array holding
+the values in the order they were passed.
+
+```nix
+{ mkTask, ... }:
+{
+  greet = mkTask {
+    description = "Hello world with a repeatable option";
+    args = {
+      name = { short = "n"; repeatable = true; };
+    };
+    run = ''
+      for n in "''${name[@]}"; do
+        echo "Hello $n"
+      done
+    '';
+  };
+}
+```
+
+Full example: [`greet-repeatable`](examples/greet-repeatable/task.nix)
+
+```bash
+$ lets greet --name John --name=Jack -n Jeff
+# Hello John
+# Hello Jack
+# Hello Jeff
+```
+
+* Without any value, the array is empty.
+* `default` still resolves to a single value, even when it is a list of
+  fallbacks. Passing the option replaces it.
+* `required` expects at least one value and rejects empty ones.
+* Flags and positionals cannot be repeatable.
+
 #### Flags
 
 A `flag` (`type = "flag"`) takes no value: its presence sets the variable to
