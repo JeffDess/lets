@@ -901,6 +901,19 @@ $ lets greet -- Foo Bar # This is safer, no possible collision with sub-commands
 > task with `flake.nix` as a positional. Use `--` to force a word to be an
 > argument (`lets fmt -- nix`, even if a `fmt_nix` task exists).
 
+Options can also sit inside a sub-command name. They are passed to the task that
+the words name:
+
+```bash
+$ lets test --watch unit          # Same as `lets test unit --watch`
+$ lets test --watch -- unit       # Runs `test`, with `unit` as an argument
+$ lets test --reporter dot unit   # Runs `test_unit`, `dot` is the value
+$ lets test --reporter unit       # Runs `test`, `unit` is the value
+```
+
+If `test_unit` doesn't declare `--watch`, the first command fails with an
+`unknown option` error rather than running `test`.
+
 The first `--` is removed and no option is recognized after it: the words that
 follow still fill the remaining positionals, then stay in `$@`. Before it:
 
