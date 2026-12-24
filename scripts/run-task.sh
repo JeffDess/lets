@@ -13,6 +13,84 @@ flake_root() {
   done
 }
 
+option_needs_value() {
+  local opt="$1" path key
+  shift
+  for path in "$@"; do
+    key="${path}##${opt}"
+    [ -z "${_LETS_OPTNEEDS[$key]+x}" ] || return 0
+    [[ $'\n'"${_LETS_OPT[$path]:-}" != *$'\n'"$opt"$'\t'* ]] || return 1
+  done
+  return 1
+}
+
+takes_next_word() {
+  local tok="$1" i
+  shift
+  case "$tok" in
+  --*=*) return 1 ;;
+  --*)
+    option_needs_value "$tok" "$@"
+    return
+    ;;
+  esac
+  for ((i = 1; i < ${#tok}; i++)); do
+    if option_needs_value "-${tok:i:1}" "$@"; then
+      [ "$((i + 1))" -eq "${#tok}" ]
+      return
+    fi
+  done
+  return 1
+}
+
+# NOTE: Options found inside a task name are read as the longer task declares
+# them, then as the task named so far does: `unit` may be a value or a word.
+match_task() {
+  local want="$1" path="" size
+  shift
+  matched=0
+  skipped=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --) return 1 ;;
+    -?*)
+      [ -n "$path" ] || return 1
+      size=1
+      if takes_next_word "$1" "lets ${want//_/ }" "lets ${path//_/ }"; then
+        size=2
+      fi
+      [ "$#" -ge "$size" ] || return 1
+      skipped+=("${@:1:size}")
+      matched=$((matched + size))
+      shift "$size"
+      ;;
+    *)
+      path="${path:+${path}_}$1"
+      matched=$((matched + 1))
+      shift
+      [ "$path" != "$want" ] || return 0
+      [[ $want == "$path"_* ]] || return 1
+      ;;
+    esac
+  done
+  return 1
+}
+
+resolve_task() {
+  local name matched skipped
+  target=""
+  consumed=0
+  inner_opts=()
+  for name in "${candidates[@]}"; do
+    [ "${#name}" -gt "${#target}" ] || continue
+    if match_task "$name" "$@"; then
+      target="$name"
+      consumed="$matched"
+      inner_opts=("${skipped[@]}")
+    fi
+  done
+}
+
 rebuilt=""
 if [ "${1:-}" = "__rebuilt" ]; then
   rebuilt=1
@@ -32,20 +110,21 @@ if [ "${1:-}" = "__complete" ]; then
   __i=2
   while [ "$__i" -lt "$argc" ]; do
     tok="${!__i}"
-    case "$tok" in
-    -*)
-      [ "$path" = lets ] || break
-      key="${path}##${tok}"
-      [ -z "${_LETS_OPTNEEDS[$key]+x}" ] || __i=$((__i + 1))
-      ;;
-    *)
-      cand="$path $tok"
-      [ -n "${_LETS_NODE[$cand]+x}" ] || break
-      path="$cand"
-      ;;
-    esac
+    [[ $tok == -* ]] || break
+    key="${path}##${tok}"
+    [ -z "${_LETS_OPTNEEDS[$key]+x}" ] || __i=$((__i + 1))
     __i=$((__i + 1))
   done
+  if [ "$__i" -lt "$argc" ]; then
+    candidates=()
+    for node in "${!_LETS_NODE[@]}"; do
+      [ "$node" = lets ] || candidates+=("${node#lets }")
+    done
+    candidates=("${candidates[@]// /_}")
+    resolve_task "${@:__i:argc-__i}"
+    path="lets${target:+ ${target//_/ }}"
+    __i=$((__i + consumed))
+  fi
 
   emit() {
     if [ -n "${1:-}" ]; then printf '%s\n' "$1"; fi
@@ -260,33 +339,8 @@ case "$1" in
   ;;
 esac
 
-is_target() {
-  local t
-  for t in "${TARGETS[@]}"; do
-    [ "$t" = "$1" ] && return 0
-  done
-  return 1
-}
-
-target=""
-consumed=0
-candidate=""
-count=0
-for tok in "$@"; do
-  case "$tok" in
-  -*) break ;;
-  esac
-  if [ -z "$candidate" ]; then
-    candidate="$tok"
-  else
-    candidate="${candidate}_${tok}"
-  fi
-  count=$((count + 1))
-  if is_target "$candidate"; then
-    target="$candidate"
-    consumed="$count"
-  fi
-done
+candidates=("${TARGETS[@]}")
+resolve_task "$@"
 
 if [ -z "$target" ]; then
   case "$1" in
@@ -304,4 +358,4 @@ if [ -z "$target" ]; then
 fi
 
 shift "$consumed"
-run_target "${ALIASES[$target]:-$target}" "$@"
+run_target "${ALIASES[$target]:-$target}" "${inner_opts[@]}" "$@"

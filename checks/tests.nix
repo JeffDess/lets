@@ -157,6 +157,7 @@
     let
       fixtureLets = import ../tests/fixtures/lets.nix { inherit pkgs; };
       L = "${fixtureLets}/bin/lets";
+      subcommandLets = import ../tests/fixtures/subcommands.nix { inherit pkgs; };
       fixtureApps =
         (import ../lib/mkOutputs.nix {
           inherit pkgs;
@@ -191,6 +192,9 @@
         echo "wrapper"
         (mkdir "$TMPDIR/wrapper" && cd "$TMPDIR/wrapper" &&
           bash ${../tests/completions/wrapper.sh} ${L}) || fail=1
+        echo "sub-commands"
+        (mkdir "$TMPDIR/subcommands" && cd "$TMPDIR/subcommands" &&
+          bash ${../tests/completions/subcommands.sh} ${subcommandLets}/bin/lets) || fail=1
         echo "bash"
         bash ${../tests/completions/bash-complete.sh} ${L} ${../completions/lets.bash} || fail=1
         echo "zsh"

@@ -169,8 +169,46 @@ let
   # NOTE: Split a combined short form like getopt: `-ab` -> `-a -b`, and the
   # rest is the value when the first letter takes one (`-nFoo` -> `-n Foo`).
   valShorts = map (n: normArgs.${n}.short) (builtins.filter (n: normArgs.${n} ? short) valOptNames);
+  flagShorts =
+    lib.optional (!usesShortH) "h"
+    ++ map (n: normArgs.${n}.short) (builtins.filter (n: normArgs.${n} ? short) flagNames);
+  bundleRegex =
+    let
+      flags = "[${lib.concatStrings flagShorts}]";
+      values = "[${lib.concatStrings valShorts}]";
+    in
+    if valShorts == [ ] then
+      "^-${flags}+$"
+    else if flagShorts == [ ] then
+      "^-${values}"
+    else
+      "^-(${flags}+$|${flags}*${values})";
+
+  # NOTE: Unknown options are kept as is once a word was seen, so that tasks can
+  # forward "$@" to another tool. A bundle is only split when all of it is known.
+  seenWord = "[ \"\${#_lets_words[@]}\" -gt 0 ]";
+  keepClause = [
+    "    _lets_words+=(\"$1\")"
+    "    shift"
+  ];
+  wordClause = [ "  *)" ] ++ keepClause ++ [ "    ;;" ];
+  unknownClause =
+    onFirst:
+    [
+      "  -*)"
+      "    ${seenWord} || ${onFirst}"
+    ]
+    ++ keepClause
+    ++ [ "    ;;" ];
+
   bundleClause = [
     "  -[!-]?*)"
+    "    if ${seenWord} && ! [[ $1 =~ ${bundleRegex} ]]; then"
+  ]
+  ++ map (l: "  " + l) keepClause
+  ++ [
+    "      continue"
+    "    fi"
   ]
   ++ (
     if valShorts == [ ] then
@@ -199,6 +237,7 @@ let
   ]
   ++ map (l: "  " + l) (
     [
+      "local _lets_words=()"
       "while [ \"$#\" -gt 0 ]; do"
       "  case \"$1\" in"
       "  ${helpPat}) return 0 ;;"
@@ -206,8 +245,9 @@ let
     ++ scanClauses
     ++ [ "  --) return 1 ;;" ]
     ++ bundleClause
+    ++ unknownClause "return 1"
+    ++ wordClause
     ++ [
-      "  *) return 1 ;;"
       "  esac"
       "done"
       "return 1"
@@ -277,6 +317,7 @@ in
     initLines
     ++ [
       ""
+      "_lets_words=()"
       "while [ \"$#\" -gt 0 ]; do"
       "  case \"$1\" in"
       "  ${helpPat})"
@@ -294,16 +335,12 @@ in
       "    ;;"
     ]
     ++ bundleClause
+    ++ unknownClause "{ error \"unknown option: $1\"; exit 1; }"
+    ++ wordClause
     ++ [
-      "  -*)"
-      "    error \"unknown option: $1\""
-      "    exit 1"
-      "    ;;"
-      "  *)"
-      "    break"
-      "    ;;"
       "  esac"
       "done"
+      "set -- \"\${_lets_words[@]}\" \"$@\""
     ]
     ++ lib.optional (posNames != [ ]) ""
     ++ positionalBindings
