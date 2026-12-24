@@ -884,8 +884,8 @@ contiguous starting at 1.
 
 Full example: [`greet-positional`](examples/greet-positional/task.nix)
 
-Options and flags are parsed first, then the leftover words fill the positionals
-in index order. Anything past the declared positionals stays in `$@`:
+Options and flags can go before or after positionals. The leftover words fill
+the positionals in index order, and anything past them stays in `$@`:
 
 ```bash
 $ lets greet Foo Bar
@@ -899,8 +899,25 @@ $ lets greet -- Foo Bar # This is safer, no possible collision with sub-commands
 > `lets` finds where the (sub-)command name ends by matching the longest run of
 > leading words against your task names, so `lets fmt flake.nix` runs the `fmt`
 > task with `flake.nix` as a positional. Use `--` to force a word to be an
-> argument (`lets fmt -- nix`, even if a `fmt_nix` task exists). Options must
-> come before positionals.
+> argument (`lets fmt -- nix`, even if a `fmt_nix` task exists).
+
+The first `--` is removed and no option is recognized after it: the words that
+follow still fill the remaining positionals, then stay in `$@`. Before it:
+
+* Declared options and `-h`/`--help` are recognized anywhere (`-h` can be
+  claimed by an argument with `short = "h"`).
+* An unknown option is an error before the first word. After it, the option is
+  treated as a word, so a task can forward `"$@"` to another tool.
+
+Use `--` to forward an option that your task also declares, or `-h`/`--help`:
+
+```bash
+$ lets test unit --watch      # --watch stays in $@ if `test` doesn't declare it
+$ lets test unit --help       # Help of the lets task
+$ lets test unit -- --help    # --help stays in $@
+```
+
+Full example: [`greet-mixed`](examples/greet-mixed/task.nix)
 
 #### Putting it together
 
